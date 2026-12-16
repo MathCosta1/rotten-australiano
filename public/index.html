@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171714">
+  <meta name="description" content="Avalie filmes em seis critérios e descubra sua nota média com o Rotten Australiano.">
+  <title>Rotten Australiano — Calculadora de filmes</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ed553c'/%3E%3Cpath d='M9 16h14M16 9v14m-5-12 10 10m0-10L11 21' stroke='%23171714' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <a class="brand" href="./"><span class="brand-icon" aria-hidden="true">✳</span> Rotten Australiano</a>
+      <span class="masthead-caption">Calculadora de filmes</span>
+    </div>
+  </header>
+
+  <main class="frame">
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Qual é a nota<br>do filme<span>?</span></h1>
+      <p>Dê uma nota de 0 a 10 em cada critério e acompanhe a média da sua avaliação.</p>
+    </section>
+
+    <div class="calculator">
+      <form id="review" class="review">
+        <label class="film-label" for="film">Título do filme <span>Opcional</span></label>
+        <input type="text" id="film" maxlength="120" placeholder="Digite o nome do filme">
+        <div class="criteria-heading">
+          <h2>Critérios de avaliação</h2>
+          <button class="reset" type="button" disabled><span aria-hidden="true">↺</span> Limpar</button>
+        </div>
+        <div id="criteria"></div>
+        <noscript>Ative o JavaScript para usar a calculadora.</noscript>
+      </form>
+
+      <aside class="ticket" aria-labelledby="ticket-title">
+        <div class="ticket-top">
+          <h2 id="ticket-title">Sua nota média</h2>
+          <span class="ticket-mark" aria-hidden="true">✳</span>
+        </div>
+        <div class="ticket-body" role="status" aria-atomic="true">
+          <p class="ticket-film" id="ticket-film" hidden></p>
+          <p class="score"><span id="average">—</span><span class="out-of">/ 10</span></p>
+          <p class="ticket-message" id="ticket-message">Escolha uma nota para começar.</p>
+        </div>
+        <div class="ticket-bottom">
+          <label for="progress" id="progress-label">0 de 6 critérios avaliados</label>
+          <progress id="progress" value="0" max="6"></progress>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <footer class="frame footer">Rotten Australiano</footer>
+</body>
+</html>
