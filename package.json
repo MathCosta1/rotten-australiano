@@ -1,0 +1,14 @@
+{
+  "name": "rotten-australiano",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/ratings-store.js --bundle --format=esm --target=es2022 --outfile=dist/ratings-store.js && cp public/index.html public/style.css public/app.js dist/"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.89.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.1"
+  }
+}

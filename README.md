@@ -4,16 +4,20 @@ Calculadora de notas de filmes em português. Dê uma nota inteira de 0 a 10 par
 
 ## Executar localmente
 
-Abra `public/index.html` no navegador ou execute:
+Instale as dependências, faça o build e inicie o servidor:
 
 ```sh
-python3 -m http.server 3000 --directory public
+npm ci
+npm run build
+python3 -m http.server 3000 --directory dist
 ```
 
 ## Netlify
 
-Importe este repositório no Netlify. O arquivo `netlify.toml` configura a pasta `public` como diretório de publicação. O site é estático e dispensa comando de build.
+Importe este repositório no Netlify. O arquivo `netlify.toml` configura o comando de build e publica os arquivos estáticos em `dist`.
 
 ## Notas por filme
 
-Na calculadora, preencha o título do filme, o nome da pessoa e pelo menos uma nota, depois clique em **Salvar avaliação**. A aba **Notas por filme** mostra a média de cada pessoa. Salvar novamente com o mesmo título e nome atualiza aquela avaliação. O histórico é mantido no navegador em que foi registrado.
+A aba **Notas por filme** é pública. Para publicar, entre com uma conta e preencha o título, o nome de exibição e pelo menos uma nota. A mesma conta pode atualizar sua avaliação ao publicar novamente para o mesmo título. Avaliações antigas continuam disponíveis no navegador onde foram salvas e podem ser publicadas manualmente.
+
+O site usa o Supabase Auth por e-mail e a tabela `public.rotten_australiano_ratings`. A migração está em `supabase/migrations`. A configuração do navegador contém apenas a URL e a chave publicável. Para direcionar a confirmação de novos cadastros ao site, adicione a URL do Rotten Australiano à lista de URLs de redirecionamento do Auth no Supabase.

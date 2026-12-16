@@ -141,3 +141,17 @@ progress::-moz-progress-bar { background: #a72d18; }
   progress { height: 4px; margin-top: 4px; }
   input { scroll-margin-top: 100px; }
 }
+
+.account { margin: 18px 0 -20px; padding: 12px 15px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: .85rem; max-width: 680px; }
+.account summary { cursor: pointer; font-weight: 700; }
+.account form { margin-top: 12px; }
+.account .review-actions { margin-top: 12px; }
+#account-session { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#account-status { margin-top: 8px; color: var(--muted); }
+#account-status:empty { display: none; }
+.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 8px 12px; cursor: pointer; font-weight: 650; }
+.secondary:hover { border-color: var(--accent); }
+.local-ratings { display: grid; gap: 12px; color: var(--muted); margin-top: 8px; }
+.local-ratings summary { cursor: pointer; font-weight: 700; }
+.local-ratings p { margin-block: 10px; font-size: .88rem; }
+.local-ratings .film-card { margin-top: 8px; color: var(--ink); }

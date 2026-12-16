@@ -13,11 +13,24 @@ const film = document.querySelector('#film')
 const reviewer = document.querySelector('#reviewer')
 const reset = form.querySelector('.reset')
 const saveStatus = document.querySelector('#save-status')
+const saveButton = form.querySelector('button[type="submit"]')
+const account = document.querySelector('#account')
+const accountDetails = document.querySelector('#account-details')
+const accountForm = document.querySelector('#account-form')
+const accountSession = document.querySelector('#account-session')
+const accountStatus = document.querySelector('#account-status')
+const accountEmail = document.querySelector('#account-email')
+const accountPassword = document.querySelector('#account-password')
+const signOut = document.querySelector('#sign-out')
 const calculatorView = document.querySelector('#calculator-view')
 const ratingsView = document.querySelector('#ratings-view')
 const ratingsList = document.querySelector('#saved-ratings')
 const navigation = document.querySelector('.sidebar')
 const storagePrefix = 'rotten-australiano:rating:'
+const storeReady = import('./ratings-store.js').catch(() => null)
+let currentUser = null
+let ratingsRequest
+let saving = false
 const sortNames = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true })
 const average = document.querySelector('#average')
 const ticketFilm = document.querySelector('#ticket-film')
@@ -89,32 +102,117 @@ function normalizeLabel(label) {
   return label.trim().replace(/\s+/g, ' ').normalize('NFC').toLocaleLowerCase('pt-BR')
 }
 
-function submitReview(event) {
+async function submitReview(event) {
   event.preventDefault()
+  if (saving) return
+
   const title = film.value.trim()
   const name = reviewer.value.trim()
-  const scores = collectScores().filter(score => score !== null)
-
+  const scores = collectScores()
   if (!title || !name) {
-    saveStatus.textContent = 'Preencha o título do filme e o nome da pessoa.'
+    saveStatus.textContent = 'Preencha o título do filme e o nome de exibição.'
     const missingField = !title ? film : reviewer
     missingField.focus()
     return
   }
-  if (!scores.length) {
-    saveStatus.textContent = 'Dê pelo menos uma nota para salvar a avaliação.'
+  if (!scores.some(score => score !== null)) {
+    saveStatus.textContent = 'Dê pelo menos uma nota para publicar a avaliação.'
     criteria.querySelector('input').focus()
     return
   }
-
-  const key = storagePrefix + JSON.stringify([normalizeLabel(title), normalizeLabel(name)])
+  saving = true
+  saveButton.disabled = true
   try {
-    const existing = localStorage.getItem(key) !== null
-    localStorage.setItem(key, JSON.stringify({ title, name, scores }))
-    saveStatus.textContent = existing ? 'Avaliação atualizada neste navegador.' : 'Avaliação salva neste navegador.'
+    const store = await storeReady
+    if (!store) {
+      saveStatus.textContent = 'Não foi possível conectar ao histórico. Tente recarregar a página.'
+      return
+    }
+    if (!currentUser) {
+      saveStatus.textContent = 'Entre com uma conta para publicar sua avaliação.'
+      accountDetails.open = true
+      accountEmail.focus()
+      return
+    }
+    await store.saveRating(title, name, scores)
+    saveStatus.textContent = 'Avaliação publicada em Notas por filme.'
+    if (!ratingsView.hidden) renderRatings()
   } catch {
-    saveStatus.textContent = 'Não foi possível salvar a avaliação neste navegador.'
+    saveStatus.textContent = 'Não foi possível publicar. Tente novamente.'
+  } finally {
+    saving = false
+    saveButton.disabled = false
   }
+}
+
+function showAccount(user) {
+  currentUser = user
+  accountDetails.hidden = Boolean(user)
+  accountSession.hidden = !user
+  if (user) accountForm.reset()
+}
+
+async function setupAccount() {
+  const store = await storeReady
+  account.hidden = false
+  if (!store) {
+    accountDetails.hidden = true
+    accountStatus.textContent = 'O serviço de contas está indisponível. Recarregue a página para tentar novamente.'
+    return
+  }
+  store.auth.onAuthStateChange((_event, session) => showAccount(session?.user ?? null))
+  accountForm.addEventListener('submit', async event => {
+    event.preventDefault()
+    const creating = event.submitter?.value === 'signup'
+    if (creating && accountPassword.value.length < 6) {
+      accountStatus.textContent = 'Use uma senha com pelo menos 6 caracteres.'
+      accountPassword.focus()
+      return
+    }
+    const credentials = { email: accountEmail.value.trim(), password: accountPassword.value }
+    const buttons = accountForm.querySelectorAll('button')
+    for (const button of buttons) button.disabled = true
+    accountStatus.textContent = creating ? 'Criando conta…' : 'Entrando…'
+    try {
+      const { data, error } = creating
+        ? await store.auth.signUp({
+          ...credentials,
+          options: { emailRedirectTo: location.origin + location.pathname },
+        })
+        : await store.auth.signInWithPassword(credentials)
+
+      if (error) {
+        const messages = {
+          invalid_credentials: 'Confira o e-mail e a senha e tente novamente.',
+          email_not_confirmed: 'Confirme o e-mail de cadastro antes de entrar.',
+          weak_password: 'Escolha uma senha mais forte.',
+          over_email_send_rate_limit: 'O limite de envio de e-mails foi atingido. Tente novamente mais tarde.',
+          signup_disabled: 'A criação de contas está desativada neste projeto.',
+        }
+        accountStatus.textContent = messages[error.code] ?? 'Não foi possível continuar. Tente novamente.'
+      } else if (creating && !data.session) {
+        accountStatus.textContent = 'Confira seu e-mail, confirme o cadastro e volte a esta página para entrar.'
+      } else {
+        accountStatus.textContent = ''
+      }
+    } catch {
+      accountStatus.textContent = 'Não foi possível conectar. Tente novamente.'
+    } finally {
+      for (const button of buttons) button.disabled = false
+    }
+  })
+  signOut.addEventListener('click', async () => {
+    signOut.disabled = true
+    try {
+      const { error } = await store.auth.signOut({ scope: 'local' })
+      if (error) throw error
+      accountStatus.textContent = 'Você saiu da conta.'
+    } catch {
+      accountStatus.textContent = 'Não foi possível sair. Tente novamente.'
+    } finally {
+      signOut.disabled = false
+    }
+  })
 }
 
 function readRatings() {
@@ -136,21 +234,58 @@ function readRatings() {
   return ratings
 }
 
-function renderRatings() {
+async function renderRatings() {
+  ratingsRequest?.abort()
+  const request = new AbortController()
+  ratingsRequest = request
   ratingsList.replaceChildren()
-  let ratings
+  ratingsList.setAttribute('aria-busy', 'true')
+  showRatingsMessage('Carregando avaliações…')
   try {
-    ratings = readRatings()
+    const store = await storeReady
+    if (!store) throw new Error('Serviço de notas indisponível')
+    const ratings = await store.loadRatings(request.signal)
+    if (request.signal.aborted) return
+    ratingsList.replaceChildren()
+    if (ratings.length) appendFilms(ratings, ratingsList)
+    else showRatingsMessage('Ainda não há avaliações publicadas.', true)
   } catch {
-    showRatingsMessage('Não foi possível acessar as avaliações salvas neste navegador.')
+    if (request.signal.aborted) return
+    ratingsList.replaceChildren()
+    showRatingsMessage('Não foi possível carregar o histórico público.')
+  } finally {
+    if (!request.signal.aborted) {
+      ratingsList.removeAttribute('aria-busy')
+      appendLocalRatings()
+    }
+  }
+}
+
+function appendLocalRatings() {
+  let localRatings
+  try {
+    localRatings = readRatings()
+  } catch {
     return
   }
+  if (!localRatings.length) return
 
-  if (!ratings.length) {
-    showRatingsMessage('As avaliações aparecem aqui assim que forem salvas.', true)
-    return
-  }
+  const localHistory = document.createElement('details')
+  localHistory.className = 'local-ratings'
+  const label = document.createElement('summary')
+  label.textContent = 'Avaliações antigas deste navegador'
+  const note = document.createElement('p')
+  note.textContent = 'Para compartilhar uma avaliação antiga, publique suas notas na aba Avaliar filme.'
+  localHistory.append(label, note)
+  appendFilms(localRatings.map(rating => ({
+    title: rating.title,
+    name: rating.name,
+    average: mean(rating.scores),
+  })), localHistory)
+  ratingsList.append(localHistory)
+}
 
+function appendFilms(ratings, target) {
   const films = new Map()
   for (const rating of ratings.sort((a, b) => sortNames.compare(a.title, b.title))) {
     const title = normalizeLabel(rating.title)
@@ -169,12 +304,12 @@ function renderRatings() {
       const name = document.createElement('span')
       const score = document.createElement('strong')
       name.textContent = review.name
-      score.textContent = formatScore.format(mean(review.scores)) + ' / 10'
+      score.textContent = formatScore.format(review.average) + ' / 10'
       row.append(name, score)
       list.append(row)
     }
     card.append(heading, list)
-    ratingsList.append(card)
+    target.append(card)
   }
 }
 
@@ -203,6 +338,7 @@ function showView() {
     else link.removeAttribute('aria-current')
   }
   if (showRatings) renderRatings()
+  else ratingsRequest?.abort()
 }
 
 form.addEventListener('input', () => {
@@ -220,12 +356,10 @@ window.addEventListener('hashchange', () => {
   showView()
   window.scrollTo(0, 0)
 })
-window.addEventListener('storage', event => {
-  if (!ratingsView.hidden && (event.key === null || event.key.startsWith(storagePrefix))) renderRatings()
-})
-window.addEventListener('pageshow', () => {
+window.addEventListener('pageshow', event => {
   updateReview()
-  showView()
+  if (event.persisted) showView()
 })
 updateReview()
 showView()
+setupAccount()

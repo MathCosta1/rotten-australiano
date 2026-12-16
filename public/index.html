@@ -26,6 +26,26 @@
 
     <main>
       <div id="calculator-view">
+        <div class="account" id="account" hidden>
+          <details id="account-details">
+            <summary>Entrar para salvar avaliações</summary>
+            <form id="account-form">
+              <div class="review-fields">
+                <label for="account-email">E-mail<input id="account-email" type="email" autocomplete="email" required></label>
+                <label for="account-password">Senha<input id="account-password" type="password" autocomplete="current-password" required></label>
+              </div>
+              <div class="review-actions">
+                <button class="primary" type="submit" value="signin">Entrar</button>
+                <button class="secondary" type="submit" value="signup">Criar conta</button>
+              </div>
+            </form>
+          </details>
+          <div id="account-session" hidden>
+            <span>Você está com a sessão ativa.</span>
+            <button type="button" class="secondary" id="sign-out">Sair</button>
+          </div>
+          <p id="account-status" role="status"></p>
+        </div>
         <section class="intro" aria-labelledby="page-title">
           <h1 id="page-title">Qual é a nota<br>do filme<span>?</span></h1>
           <p>Dê uma nota de 0 a 10 em cada critério e acompanhe a média da sua avaliação.</p>
@@ -33,15 +53,15 @@
 
         <div class="calculator">
           <form id="review" class="review">
-            <p class="form-hint">Para salvar a avaliação, informe o filme e o nome da pessoa.</p>
+            <p id="review-hint" class="form-hint">O nome de exibição e a nota ficam públicos ao publicar a avaliação.</p>
             <div class="review-fields">
               <div>
                 <label class="film-label" for="film">Título do filme</label>
                 <input type="text" id="film" maxlength="120" placeholder="Digite o nome do filme">
               </div>
               <div>
-                <label class="film-label" for="reviewer">Nome da pessoa</label>
-                <input type="text" id="reviewer" maxlength="80" placeholder="Digite seu nome" autocomplete="name">
+                <label class="film-label" for="reviewer">Nome de exibição</label>
+                <input type="text" id="reviewer" maxlength="80" placeholder="Digite seu nome ou apelido" autocomplete="name">
               </div>
             </div>
             <div class="criteria-heading">
@@ -50,7 +70,7 @@
             </div>
             <div id="criteria"></div>
             <div class="review-actions">
-              <button class="primary" type="submit">Salvar avaliação</button>
+              <button class="primary" type="submit">Publicar avaliação</button>
               <p id="save-status" role="status"></p>
             </div>
             <noscript>Ative o JavaScript para usar a calculadora.</noscript>
@@ -77,7 +97,7 @@
       <section id="ratings-view" hidden aria-labelledby="ratings-title">
         <div class="intro ratings-intro">
           <h1 id="ratings-title">Notas por filme<span>.</span></h1>
-          <p>Veja a média de cada pessoa nas avaliações salvas neste navegador.</p>
+          <p>Veja a média de cada pessoa nas avaliações publicadas.</p>
         </div>
         <div id="saved-ratings"></div>
       </section>
