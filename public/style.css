@@ -157,3 +157,6 @@ progress::-moz-progress-bar { background: #a72d18; }
 
 .review-fields select { width: 100%; min-width: 0; font: inherit; }
 #film-options-status { margin: 6px 0 0; }
+.film-card li > span { flex: 1; }
+.delete-rating { font-size: .8rem; padding: 6px 9px; }
+#ratings-status:not(:empty) { margin-bottom: 12px; }

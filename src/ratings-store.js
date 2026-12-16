@@ -31,9 +31,20 @@ export async function loadRatings(signal) {
     if (error) throw error
 
     for (const row of data) {
-      ratings.push({ title: row.film_title, name: row.reviewer_name, average: row.average })
+      ratings.push({ id: row.id, title: row.film_title, name: row.reviewer_name, average: row.average })
     }
     if (data.length < pageSize) return ratings
     lastId = data.at(-1).id
   }
+}
+
+export async function ownRatingIds(signal) {
+  const { data, error } = await supabase.rpc('rotten_australiano_own_rating_ids').abortSignal(signal)
+  if (error) throw error
+  return new Set(data)
+}
+
+export async function deleteRating(id) {
+  const { error } = await supabase.rpc('rotten_australiano_delete_rating', { p_id: id })
+  if (error) throw error
 }

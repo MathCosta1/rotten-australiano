@@ -35,6 +35,8 @@ const storeReady = import('./ratings-store.js').catch(() => null)
 let currentUser = null
 let ratingsRequest
 let saving = false
+let ownRatings = new Set()
+const ratingsStatus = document.querySelector('#ratings-status')
 const sortNames = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true })
 const average = document.querySelector('#average')
 const ticketFilm = document.querySelector('#ticket-film')
@@ -151,7 +153,9 @@ async function submitReview(event) {
 }
 
 function showAccount(user) {
+  const changed = currentUser?.id !== user?.id
   currentUser = user
+  if (changed && !ratingsView.hidden) setTimeout(renderRatings, 0)
   accountDetails.hidden = Boolean(user)
   accountSession.hidden = !user
   if (user) accountForm.reset()
@@ -187,14 +191,9 @@ async function setupAccount() {
         : await store.auth.signInWithPassword(credentials)
 
       if (error) {
-        const messages = {
-          invalid_credentials: 'Confira o e-mail e a senha e tente novamente.',
-          email_not_confirmed: 'Confirme o e-mail de cadastro antes de entrar.',
-          weak_password: 'Escolha uma senha mais forte.',
-          over_email_send_rate_limit: 'O limite de envio de e-mails foi atingido. Tente novamente mais tarde.',
-          signup_disabled: 'A criação de contas está desativada neste projeto.',
-        }
-        accountStatus.textContent = messages[error.code] ?? 'Não foi possível continuar. Tente novamente.'
+        accountStatus.textContent = authError(error)
+      } else if (creating && data.user?.identities?.length === 0) {
+        accountStatus.textContent = 'Este e-mail pode já ter uma conta. Entre com a senha usada no Amigo Secreto. Cadastrar novamente não altera a senha.'
       } else if (creating && !data.session) {
         accountStatus.textContent = 'Confira seu e-mail, confirme o cadastro e volte a esta página para entrar.'
       } else {
@@ -249,8 +248,12 @@ async function renderRatings() {
   try {
     const store = await storeReady
     if (!store) throw new Error('Serviço de notas indisponível')
-    const ratings = await store.loadRatings(request.signal)
+    const [ratings, owned] = await Promise.all([
+      store.loadRatings(request.signal),
+      currentUser ? store.ownRatingIds(request.signal) : Promise.resolve(new Set()),
+    ])
     if (request.signal.aborted) return
+    ownRatings = owned
     ratingsList.replaceChildren()
     if (ratings.length) appendFilms(ratings, ratingsList)
     else showRatingsMessage('Ainda não há avaliações publicadas.', true)
@@ -311,6 +314,28 @@ function appendFilms(ratings, target) {
       name.textContent = review.name
       score.textContent = formatScore.format(review.average) + ' / 10'
       row.append(name, score)
+      if (review.id && ownRatings.has(review.id) && currentUser) {
+        const remove = document.createElement('button')
+        remove.type = 'button'
+        remove.className = 'secondary delete-rating'
+        remove.textContent = 'Excluir'
+        remove.setAttribute('aria-label', 'Excluir minha avaliação de ' + review.title)
+        remove.addEventListener('click', async () => {
+          if (!window.confirm('Excluir sua avaliação de “' + review.title + '”?')) return
+          remove.disabled = true
+          try {
+            const store = await storeReady
+            await store.deleteRating(review.id)
+            ratingsStatus.textContent = 'Avaliação excluída.'
+            await renderRatings()
+            await refreshFilms()
+          } catch {
+            ratingsStatus.textContent = 'Não foi possível excluir. Tente novamente.'
+            remove.disabled = false
+          }
+        })
+        row.append(remove)
+      }
       list.append(row)
     }
     card.append(heading, list)
@@ -411,3 +436,18 @@ filmPicker.addEventListener('change', () => {
 filmPicker.addEventListener('focus', refreshFilms)
 window.addEventListener('focus', refreshFilms)
 refreshFilms()
+
+function authError(error) {
+  const messages = {
+    invalid_credentials: 'E-mail ou senha incorretos. Se você já tem conta no Amigo Secreto, use a senha dessa conta.',
+    email_not_confirmed: 'Confirme o e-mail de cadastro antes de entrar.',
+    weak_password: 'Escolha uma senha mais forte, com pelo menos 6 caracteres.',
+    over_email_send_rate_limit: 'O limite de envio de e-mails foi atingido. Tente novamente mais tarde.',
+    email_address_not_authorized: 'O envio de e-mails ainda precisa ser configurado pelo responsável pelo site.',
+    email_address_invalid: 'Confira o endereço de e-mail.',
+    signup_disabled: 'A criação de contas está desativada neste projeto.',
+    user_already_exists: 'Esta conta já existe. Entre com sua senha.',
+    same_password: 'Use uma senha diferente da anterior.',
+  }
+  return messages[error.code] ?? 'Não foi possível continuar. Tente novamente. (' + (error.code ?? 'erro de conexão') + ')'
+}
