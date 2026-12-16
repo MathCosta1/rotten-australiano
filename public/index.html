@@ -57,7 +57,11 @@
             <div class="review-fields">
               <div>
                 <label class="film-label" for="film">Título do filme</label>
-                <input type="text" id="film" maxlength="120" placeholder="Digite o nome do filme">
+                <select id="film-picker" aria-label="Filmes cadastrados" aria-describedby="film-options-status">
+                  <option value="">Cadastrar um novo filme</option>
+                </select>
+                <p id="film-options-status" class="form-hint" role="status">Carregando filmes cadastrados…</p>
+                <input type="text" id="film" maxlength="120" placeholder="Digite o nome do novo filme">
               </div>
               <div>
                 <label class="film-label" for="reviewer">Nome de exibição</label>

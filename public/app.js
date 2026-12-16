@@ -10,6 +10,10 @@ const categories = [
 const form = document.querySelector('#review')
 const criteria = document.querySelector('#criteria')
 const film = document.querySelector('#film')
+const filmPicker = document.querySelector('#film-picker')
+const filmOptionsStatus = document.querySelector('#film-options-status')
+let filmTitles = new Map()
+let loadingFilms = false
 const reviewer = document.querySelector('#reviewer')
 const reset = form.querySelector('.reset')
 const saveStatus = document.querySelector('#save-status')
@@ -106,7 +110,7 @@ async function submitReview(event) {
   event.preventDefault()
   if (saving) return
 
-  const title = film.value.trim()
+  const title = filmTitles.get(normalizeLabel(film.value)) ?? film.value.trim()
   const name = reviewer.value.trim()
   const scores = collectScores()
   if (!title || !name) {
@@ -135,6 +139,7 @@ async function submitReview(event) {
       return
     }
     await store.saveRating(title, name, scores)
+    refreshFilms()
     saveStatus.textContent = 'Avaliação publicada em Notas por filme.'
     if (!ratingsView.hidden) renderRatings()
   } catch {
@@ -348,6 +353,8 @@ form.addEventListener('input', () => {
 form.addEventListener('submit', submitReview)
 reset.addEventListener('click', () => {
   form.reset()
+  film.hidden = false
+  film.readOnly = false
   film.focus()
   saveStatus.textContent = ''
   updateReview()
@@ -363,3 +370,44 @@ window.addEventListener('pageshow', event => {
 updateReview()
 showView()
 setupAccount()
+
+async function refreshFilms() {
+  if (loadingFilms) return
+  loadingFilms = true
+  try {
+    const store = await storeReady
+    if (!store) throw new Error('Serviço indisponível')
+    const ratings = await store.loadRatings(new AbortController().signal)
+    const titles = new Map()
+    for (const rating of ratings) {
+      const key = normalizeLabel(rating.title)
+      if (!titles.has(key)) titles.set(key, rating.title)
+    }
+    const selected = filmPicker.value
+    filmPicker.replaceChildren(new Option('Cadastrar um novo filme', ''))
+    for (const title of [...titles.values()].sort(sortNames.compare)) {
+      filmPicker.add(new Option(title, title))
+    }
+    filmTitles = titles
+    filmPicker.value = selected
+    filmOptionsStatus.textContent = titles.size
+      ? 'Escolha um filme da lista ou cadastre um novo.'
+      : 'O primeiro filme aparecerá aqui após uma avaliação ser publicada.'
+  } catch {
+    filmOptionsStatus.textContent = 'Não foi possível carregar os filmes. Abra a lista para tentar novamente.'
+  } finally {
+    loadingFilms = false
+  }
+}
+
+filmPicker.addEventListener('change', () => {
+  film.value = filmPicker.value
+  film.hidden = Boolean(filmPicker.value)
+  film.readOnly = Boolean(filmPicker.value)
+  saveStatus.textContent = ''
+  updateReview()
+  if (!filmPicker.value) film.focus()
+})
+filmPicker.addEventListener('focus', refreshFilms)
+window.addEventListener('focus', refreshFilms)
+refreshFilms()
